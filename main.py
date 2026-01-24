@@ -1,53 +1,30 @@
+# from langchain import hub
+from pyexpat import model
 from unittest import result
-from dotenv import load_dotenv
-from langchain.agents import create_agent
-from langchain.tools import tool
-from langchain_core.messages import HumanMessage
+from langchain_classic import hub
+from langchain_classic.agents import AgentExecutor
+from langchain_classic.agents.react.agent import create_react_agent # a runnable object. A lang-chain chain
 from langchain_openai import ChatOpenAI
-# from tavily import TavilyClient
 from langchain_tavily import TavilySearch
-from typing import List
-from pydantic import BaseModel, Field
-
-# import os
+from dotenv import load_dotenv
+import os
 load_dotenv()
-# tavily = TavilyClient()
 
-# @tool
-# def search(query: str) -> str:
-#     """
-#     Tool that searches over internet
-#     Args:
-#         query: The query to search for
-#     Returns:
-#         The search result
-#     """
-#     print(f"Searching for {query}")
-#     # return("Tokyo weather is sunny") 
-#     return tavily.search(query=query) # with real searching capability
-class Source(BaseModel):
-    """Schema for a source used by the agent"""
-
-    url:str = Field(description="The url of the source")
-
-class AgentResponse(BaseModel):
-    """Schema for the agent response with answer and sources"""
-
-    answer:str = Field(description="The agent's response to the query")
-    sources: List[Source] = Field(default_factory=list, description="List of sources used to generate the answer")
-
-# create an agent
-llm = ChatOpenAI(model="gpt-5")
-# tools = [search] # giving the agent a tool, with a search capability
-tools = [TavilySearch()] # giving the agent a tool, with a search capability
-agent = create_agent(model=llm, tools=tools, response_format=AgentResponse)
-# end of creating an agent
+# The tools that we gice to our agent. Tools are objects that allow the llm integrate to external APIs
+tools = [TavilySearch()]
+llm = ChatOpenAI(model="gpt-4")
+my_name = os.environ.get("USERNAME")
+react_prompt = hub.pull("hwchase17/react")
+agent = create_react_agent(llm=llm, tools=tools, prompt=react_prompt) # this will create a resoning chain
+agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True) # the 'agent' is acually a chain
+chain = agent_executor
 
 def main():
-    print("Hello from langchain-course!")
-    result = agent.invoke({"messages": [HumanMessage("Tell me in 3 sentences who is the israeli entrepreneur Koren Tako.")]})
-    # result = agent.invoke({"messages": [HumanMessage("What is the weather in Tokyo?")]})
-    # result = agent.invoke({"messages": [HumanMessage("search for 3 job postings for an AI Engineer using langchain in the area of Tel-Aviv on Linkedin and list their details")]})
+    print(f"Hello {my_name}, invoke the chain!")
+    result = chain.invoke(
+    input={
+        "input":"search for 3 job postings for an ai engineer using langchain in Tel-Aviv on linkedin and list their details",
+    })
     print(result)
 
 if __name__ == "__main__":
